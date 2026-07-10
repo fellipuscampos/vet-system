@@ -1,0 +1,353 @@
+// Sistema de gestão pra clínica veterinária popular de bairro
+//
+// Convenções:
+// - Todos os valores monetários em CENTAVOS (Int) — nunca float pra dinheiro.
+// - provider sqlite em dev; migração pra postgresql é troca de provider + url
+//   (nenhum tipo usado aqui é incompatível com Postgres).
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+model Clinica {
+  id               String   @id @default(cuid())
+  nome             String
+  email            String   @unique
+  senhaHash        String
+  telefone         String?
+  endereco         String?
+  // chave PIX da clínica — incluída nas mensagens de cobrança via WhatsApp;
+  // é só apoio informativo, o recebimento acontece direto entre clínica e
+  // tutor, sem a Plataforma intermediar (ver Termos de Uso, cláusula 7.4)
+  pixChave         String?
+  // regra do fiado: com parcela atrasada E saldo devedor >= limite, bloqueia novo fiado
+  limiteFiadoCents Int      @default(30000)
+  criadoEm         DateTime @default(now())
+  atualizadoEm     DateTime @updatedAt
+
+  profissionais Profissional[]
+  servicos      Servico[]
+  tutores       Tutor[]
+  pets          Pet[]
+  agendamentos  Agendamento[]
+  prontuarios   Prontuario[]
+  receitas      Receita[]
+  despesas      Despesa[]
+  comissoes     Comissao[]
+  fiados        Fiado[]
+
+  @@map("clinicas")
+}
+
+model Profissional {
+  id                 String   @id @default(cuid())
+  clinicaId          String
+  nome               String
+  crmv               String?  // Res. CFMV 1.653/2025 exige identificação do vet em cada prontuário
+  telefone           String?
+  comissaoPercentual Float    @default(0) // % sobre o valor do serviço (vet rotativo/freelancer)
+  ativo              Boolean  @default(true)
+  criadoEm           DateTime @default(now())
+  // token pro extrato público de comissão desse vet (sem login) — reduz
+  // disputa de comissão com vet freelancer/rotativo, que confere sozinho
+  extratoToken       String   @unique @default(cuid())
+
+  clinica      Clinica       @relation(fields: [clinicaId], references: [id], onDelete: Cascade)
+  agendamentos Agendamento[]
+  prontuarios  Prontuario[]
+  comissoes    Comissao[]
+
+  @@index([clinicaId])
+  @@map("profissionais")
+}
+
+model Servico {
+  id         String  @id @default(cuid())
+  clinicaId  String
+  nome       String
+  precoCents Int
+  duracaoMin Int     @default(30)
+  ativo      Boolean @default(true)
+  // % de comissão específica deste serviço — se null, usa o padrão do vet
+  // (Profissional.comissaoPercentual). Resolve o MVP do PRD ("regras de %
+  // por consulta/procedimento"), que hoje só existia como override manual
+  // digitado a cada atendimento.
+  comissaoPercentualOverride Float?
+
+  clinica      Clinica       @relation(fields: [clinicaId], references: [id], onDelete: Cascade)
+  agendamentos Agendamento[]
+
+  @@index([clinicaId])
+  @@map("servicos")
+}
+
+model Tutor {
+  id        String   @id @default(cuid())
+  clinicaId String
+  nome      String
+  telefone  String? // usado pros links de cobrança wa.me
+  email     String?
+  endereco  String?
+  criadoEm  DateTime @default(now())
+
+  clinica  Clinica   @relation(fields: [clinicaId], references: [id], onDelete: Cascade)
+  pets     Pet[]
+  fiados   Fiado[]
+  receitas Receita[]
+
+  @@index([clinicaId])
+  @@map("tutores")
+}
+
+enum Especie {
+  CAO
+  GATO
+  OUTRO
+}
+
+enum StatusPet {
+  ATIVO
+  OBITO
+  PERDIDO
+}
+
+model Pet {
+  id             String    @id @default(cuid())
+  clinicaId      String
+  tutorId        String
+  nome           String
+  especie        Especie   @default(CAO)
+  raca           String?
+  dataNascimento DateTime?
+  idadeEstimada  String?
+  sexo           String? // macho | femea
+  porte          String? // pequeno | medio | grande
+  pesoKg         Float?
+  castrado       Boolean   @default(false)
+  corPelagem     String?
+  alergiasObs    String?
+  status         StatusPet @default(ATIVO)
+  criadoEm       DateTime  @default(now())
+
+  clinica      Clinica       @relation(fields: [clinicaId], references: [id], onDelete: Cascade)
+  tutor        Tutor         @relation(fields: [tutorId], references: [id], onDelete: Cascade)
+  agendamentos Agendamento[]
+  prontuarios  Prontuario[]
+
+  @@index([tutorId])
+  @@index([clinicaId])
+  @@map("pets")
+}
+
+enum StatusAgendamento {
+  AGENDADO
+  CONCLUIDO
+  CANCELADO
+  FALTOU
+}
+
+model Agendamento {
+  id             String            @id @default(cuid())
+  clinicaId      String
+  petId          String
+  servicoId      String
+  profissionalId String?
+  data           String // YYYY-MM-DD (data local da clínica, sem fuso)
+  hora           String // HH:MM
+  status         StatusAgendamento @default(AGENDADO)
+  observacoes    String?
+  criadoEm       DateTime          @default(now())
+
+  clinica      Clinica       @relation(fields: [clinicaId], references: [id], onDelete: Cascade)
+  pet          Pet           @relation(fields: [petId], references: [id])
+  servico      Servico       @relation(fields: [servicoId], references: [id])
+  profissional Profissional? @relation(fields: [profissionalId], references: [id])
+  prontuario   Prontuario?
+  comissao     Comissao?
+  receitas     Receita[]
+
+  @@index([clinicaId, data])
+  @@map("agendamentos")
+}
+
+// Conteúdo mínimo Res. CFMV 1.653/2025: anamnese, exame físico, diagnóstico,
+// plano terapêutico, prescrição completa, procedimentos com data/profissional,
+// identificação do vet (nome + CRMV via relation).
+model Prontuario {
+  id                 String  @id @default(cuid())
+  clinicaId          String
+  agendamentoId      String  @unique
+  petId              String
+  profissionalId     String
+  data               String // YYYY-MM-DD
+  motivoQueixa       String?
+  anamnese           String?
+  pesoKg             Float?
+  temperaturaC       Float?
+  freqCardiaca       Int?
+  freqRespiratoria   Int?
+  mucosas            String?
+  escoreCorporal     String?
+  diagnostico        String?
+  planoTerapeutico   String?
+  procedimentos      String?
+  evolucao           String?
+  retornoRecomendado String? // YYYY-MM-DD
+  observacoes        String?
+
+  clinica      Clinica      @relation(fields: [clinicaId], references: [id], onDelete: Cascade)
+  agendamento  Agendamento  @relation(fields: [agendamentoId], references: [id])
+  pet          Pet          @relation(fields: [petId], references: [id])
+  profissional Profissional @relation(fields: [profissionalId], references: [id])
+  prescricoes  Prescricao[]
+
+  @@index([petId])
+  @@map("prontuarios")
+}
+
+model Prescricao {
+  id           String  @id @default(cuid())
+  prontuarioId String
+  medicamento  String
+  dosagem      String?
+  via          String?
+  frequencia   String?
+  duracao      String?
+
+  prontuario Prontuario @relation(fields: [prontuarioId], references: [id], onDelete: Cascade)
+
+  @@index([prontuarioId])
+  @@map("prescricoes")
+}
+
+enum OrigemReceita {
+  AVISTA
+  FIADO
+}
+
+enum StatusPagamento {
+  PAGO
+  PENDENTE
+}
+
+model Receita {
+  id              String          @id @default(cuid())
+  clinicaId       String
+  agendamentoId   String?
+  tutorId         String?
+  descricao       String
+  valorCents      Int             // total cobrado — soma dos ItemReceita quando houver breakdown
+  formaPagamento  String? // dinheiro | pix | cartao | fiado
+  origem          OrigemReceita   @default(AVISTA)
+  statusPagamento StatusPagamento @default(PAGO)
+  criadoEm        DateTime        @default(now())
+
+  clinica     Clinica       @relation(fields: [clinicaId], references: [id], onDelete: Cascade)
+  agendamento Agendamento?  @relation(fields: [agendamentoId], references: [id])
+  tutor       Tutor?        @relation(fields: [tutorId], references: [id])
+  fiado       Fiado?
+  itens       ItemReceita[]
+
+  @@index([clinicaId, criadoEm])
+  @@map("receitas")
+}
+
+model Despesa {
+  id              String          @id @default(cuid())
+  clinicaId       String
+  nome            String
+  valorCents      Int
+  statusPagamento StatusPagamento @default(PENDENTE)
+  criadoEm        DateTime        @default(now())
+
+  clinica Clinica @relation(fields: [clinicaId], references: [id], onDelete: Cascade)
+
+  @@index([clinicaId, criadoEm])
+  @@map("despesas")
+}
+
+// Comissão do vet rotativo — gerada automaticamente ao concluir atendimento
+// ou venda avulsa (dor #1). agendamentoId é opcional pra cobrir venda de
+// balcão (ex: banho e tosa avulso) que não nasce de um agendamento.
+model Comissao {
+  id                 String          @id @default(cuid())
+  clinicaId          String
+  profissionalId     String
+  agendamentoId      String?         @unique
+  origemVendaAvulsa  Boolean         @default(false)
+  descricaoOrigem    String?         // usado quando não há agendamento (venda avulsa)
+  valorServicoCents  Int
+  percentual         Float
+  valorComissaoCents Int
+  statusPagamento    StatusPagamento @default(PENDENTE)
+  dataPagamento      String? // YYYY-MM-DD
+  criadoEm           DateTime        @default(now())
+
+  clinica      Clinica      @relation(fields: [clinicaId], references: [id], onDelete: Cascade)
+  profissional Profissional @relation(fields: [profissionalId], references: [id])
+  agendamento  Agendamento? @relation(fields: [agendamentoId], references: [id])
+
+  @@index([profissionalId, statusPagamento])
+  @@map("comissoes")
+}
+
+// Breakdown de itens de uma Receita — permite consulta + vacina + produto
+// na mesma venda, com comissão calculada só sobre os itens comissionáveis.
+model ItemReceita {
+  id             String  @id @default(cuid())
+  receitaId      String
+  descricao      String
+  valorCents     Int
+  comissionavel  Boolean @default(true)
+
+  receita Receita @relation(fields: [receitaId], references: [id], onDelete: Cascade)
+
+  @@index([receitaId])
+  @@map("itens_receita")
+}
+
+enum StatusFiado {
+  ABERTO
+  QUITADO
+}
+
+// Fiado/parcelamento informal do tutor de baixa renda (dor #2)
+model Fiado {
+  id              String      @id @default(cuid())
+  clinicaId       String
+  tutorId         String
+  receitaId       String      @unique
+  valorTotalCents Int // valor fiado (já descontada a entrada)
+  status          StatusFiado @default(ABERTO)
+  criadoEm        DateTime    @default(now())
+
+  clinica  Clinica   @relation(fields: [clinicaId], references: [id], onDelete: Cascade)
+  tutor    Tutor     @relation(fields: [tutorId], references: [id])
+  receita  Receita   @relation(fields: [receitaId], references: [id])
+  parcelas Parcela[]
+
+  @@index([tutorId, status])
+  @@map("fiados")
+}
+
+model Parcela {
+  id                String          @id @default(cuid())
+  fiadoId           String
+  numero            Int
+  valorCents        Int
+  vencimento        String // YYYY-MM-DD
+  status            StatusPagamento @default(PENDENTE)
+  dataPagamento     String? // YYYY-MM-DD
+  formaPagamento    String?
+  receitaPagamentoId String?        // Receita criada na baixa — permite estornar
+  ultimoContatoEm   String? // YYYY-MM-DD — última cobrança registrada (fila de cobrança)
+
+  fiado Fiado @relation(fields: [fiadoId], references: [id], onDelete: Cascade)
+
+  @@index([fiadoId, status])
+  @@map("parcelas")
+}

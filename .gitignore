@@ -12,6 +12,10 @@
 
 # testing
 /coverage
+/test-results
+/playwright-report
+/blob-report
+/playwright/.cache
 
 # next.js
 /.next/
@@ -36,6 +40,19 @@ yarn-error.log*
 # vercel
 .vercel
 
+# banco local (SQLite) — nunca comitar dados de clínica/tutor/prontuário reais
+*.db
+*.db-journal
+
+# backups locais do dev.db (ver `npm run backup`)
+/backups
+
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# notas e configuração de ferramenta de desenvolvimento, uso interno
+/AUDITORIA-INTERNA.md
+/ROADMAP.md
+/AGENTS.md
+/CLAUDE.md

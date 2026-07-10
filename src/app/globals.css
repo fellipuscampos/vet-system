@@ -1,26 +1,25 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+/* Verde institucional mais quente que o "emerald" padrão do Tailwind, com
+   associação a veterinária e saúde animal. Laranja terracota como destaque
+   e alerta, pra dar contraste vivo e um calor mais humano, já que o produto
+   é próximo do dono de clínica de bairro e não um SaaS corporativo frio. */
+@theme {
+  --font-sans: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
+  --color-brand-50: #eaf3ee;
+  --color-brand-100: #cfe4d7;
+  --color-brand-200: #a3cbb3;
+  --color-brand-300: #71ad8b;
+  --color-brand-400: #468f6c;
+  --color-brand-500: #237552;
+  --color-brand-600: #0f5132;
+  --color-brand-700: #0c4229;
+  --color-brand-800: #0a3521;
+  --color-brand-900: #082a1a;
+  --color-brand-950: #041712;
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
-
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  --color-canvas: #f8faf9;
+  --color-ink: #1f2937;
+  --color-ink-muted: #6b7280;
 }
