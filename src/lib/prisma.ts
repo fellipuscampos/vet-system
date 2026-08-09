@@ -1,9 +1,8 @@
 import { PrismaClient } from "@prisma/client"
-import { PrismaBetterSqlite3 } from "@prisma/adapter-better-sqlite3"
+import { PrismaPg } from "@prisma/adapter-pg"
 
 function createPrismaClient() {
-  const url = process.env.DATABASE_URL ?? "file:./dev.db"
-  const adapter = new PrismaBetterSqlite3({ url })
+  const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL })
   return new PrismaClient({
     adapter,
     log: process.env.NODE_ENV === "development" ? ["error", "warn"] : ["error"],

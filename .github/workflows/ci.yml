@@ -6,15 +6,18 @@ on:
   pull_request:
 
 env:
-  DATABASE_URL: "file:./dev.db"
   AUTH_SECRET: "ci-secret-not-used-in-production-do-not-reuse"
   AUTH_TRUST_HOST: "true"
 
 jobs:
   # lint, typecheck, testes unitarios e build: rapidos e 100% deterministicos,
-  # sempre tem que passar.
+  # sempre tem que passar. Build precisa de um DATABASE_URL com formato
+  # valido (postgresql://), mas nao precisa de banco alcancavel — nenhuma
+  # rota do painel eh estatica (todas ficam "dynamic", sem query em build).
   checks:
     runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: "postgresql://user:password@localhost:5432/vetsystem"
     steps:
       - uses: actions/checkout@v4
 
@@ -28,9 +31,6 @@ jobs:
 
       - name: Generate Prisma client
         run: npx prisma generate
-
-      - name: Create SQLite schema
-        run: npx prisma db push
 
       - name: Lint
         run: npm run lint
@@ -44,15 +44,33 @@ jobs:
       - name: Build
         run: npm run build
 
-  # e2e (Playwright, navegador real): roda e reporta, mas nao bloqueia o
-  # status geral do CI. Motivo documentado em AUDITORIA-INTERNA.md — sob a
-  # carga da suite inteira em sequencia, alguma etapa ocasionalmente estoura
-  # o timeout de forma nao determinstica; nao e um bug de logica (cada passo
-  # isolado sempre passa rapido). Ainda assim continua rodando a cada push,
-  # com retry, pra pegar regressao real sem travar o pipeline por flakiness.
+  # e2e (Playwright, navegador real): precisa de um Postgres de verdade pra
+  # rodar o app contra ele — sobe um container efemero soh pra esse job.
+  # Roda e reporta, mas nao bloqueia o status geral do CI. Motivo documentado
+  # em AUDITORIA-INTERNA.md — sob a carga da suite inteira em sequencia,
+  # alguma etapa ocasionalmente estoura o timeout de forma nao determinstica;
+  # nao eh um bug de logica (cada passo isolado sempre passa rapido). Ainda
+  # assim continua rodando a cada push, com retry, pra pegar regressao real
+  # sem travar o pipeline por flakiness.
   e2e:
     runs-on: ubuntu-latest
     continue-on-error: true
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: vetsystem
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: "postgresql://postgres:postgres@localhost:5432/vetsystem"
     steps:
       - uses: actions/checkout@v4
 
@@ -67,7 +85,7 @@ jobs:
       - name: Generate Prisma client
         run: npx prisma generate
 
-      - name: Create SQLite schema
+      - name: Sync schema to Postgres
         run: npx prisma db push
 
       - name: Build

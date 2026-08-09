@@ -56,3 +56,12 @@ next-env.d.ts
 /ROADMAP.md
 /AGENTS.md
 /CLAUDE.md
+
+.vercel
+.env*
+!.env.example
+
+# AI assistant skill docs auto-instalados por `prisma generate`/`db push`
+/.claude
+/.agents
+skills-lock.json

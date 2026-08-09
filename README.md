@@ -2,6 +2,8 @@
 
 [![CI](https://github.com/fellipuscampos/vet-system/actions/workflows/ci.yml/badge.svg)](https://github.com/fellipuscampos/vet-system/actions/workflows/ci.yml)
 
+Demo ao vivo: [vet-system-lac.vercel.app](https://vet-system-lac.vercel.app) (clique em "Criar conta" pra testar com uma clínica fictícia)
+
 Gestão pra clínica veterinária popular de bairro.
 
 Sistema construído a partir de uma especificação de produto (PRD) validada com pesquisa de mercado sobre as duas dores de clínica popular de bairro: fiado e comissão de vet rotativo.
@@ -16,8 +18,8 @@ Repositório publicado como portfólio/estudo de código, não como projeto open
 |---|---|---|
 | Framework | Next.js 16 (App Router) + React 19 + TypeScript | Padrão de mercado pra SaaS, com Server Components/Actions e type-safety em código que lida com dinheiro e prontuário |
 | UI | Tailwind CSS 4 | Padrão atual, sem lib de componentes pesada |
-| ORM | Prisma 7 (driver adapter better-sqlite3) | Schema tipado, migrations versionadas |
-| Banco | SQLite em dev, PostgreSQL em produção | Troca de provider + `DATABASE_URL`; nenhum tipo do schema é incompatível |
+| ORM | Prisma 7 (driver adapter `@prisma/adapter-neon`) | Schema tipado, cliente serverless-friendly |
+| Banco | PostgreSQL (Neon) | Mesmo banco em dev e produção — sem drift de schema entre ambientes |
 | Auth | Auth.js v5 (credentials + JWT) | Padrão de mercado; sessão carrega `clinicaId` pra multi-tenant |
 | Validação | Zod | Todo input de formulário é validado no servidor |
 | Testes | Vitest | Lógica de negócio pura testada isoladamente |
@@ -26,11 +28,16 @@ Dinheiro é sempre representado em centavos inteiros (`Int`), nunca em float. A 
 
 ## Rodar
 
+Precisa de um banco Postgres. O jeito mais rápido é criar um gratuito em [neon.tech](https://neon.tech).
+
 ```bash
 npm install
-npx prisma db push       # cria dev.db
+cp .env.example .env     # cole sua connection string do Postgres em DATABASE_URL
+npx prisma db push
 npm run dev              # http://localhost:3000
 ```
+
+Também precisa de um `AUTH_SECRET` (gere com `openssl rand -base64 32`) e, se rodar atrás de proxy/túnel, `AUTH_TRUST_HOST=true`.
 
 Produção local: `npm run build && npm start`.
 
@@ -74,8 +81,8 @@ Deixados de fora de propósito, por não bloquearem a validação do beta gratui
 
 ## Deploy
 
-Caminho natural: Vercel com Postgres gerenciado (Neon ou Supabase). Troca-se `datasource.provider` pra `postgresql`, define-se `DATABASE_URL` e roda `prisma migrate deploy`. Gerar um `AUTH_SECRET` novo com `openssl rand -base64 32`.
+Rodando em produção na Vercel com Postgres gerenciado (Neon). `vercel.json`/build padrão da Vercel cuida de `prisma generate`; o schema é sincronizado via `prisma db push` (projeto não usa histórico de migrations — ver `prisma.config.ts`). Variáveis necessárias: `DATABASE_URL` (injetada automaticamente pela integração Neon-Vercel) e `AUTH_SECRET` (gerado com `openssl rand -base64 32`).
 
 ## Backup do banco
 
-Enquanto o banco for SQLite, `dev.db` é um arquivo único sem cópia automática, e clínicas beta reais já têm prontuário e dívida de fiado nele. `npm run backup` copia pra `backups/dev-<timestamp>.db`, mantendo só os últimos 20. Não é um substituto de verdade: antes de operar com clínica pagante, migrar pra Postgres gerenciado (seção Deploy) é a solução definitiva. Até lá, vale agendar `npm run backup` no Task Scheduler do Windows pra rodar diariamente.
+Com Postgres gerenciado (Neon) tanto em dev quanto em produção, backup é responsabilidade do provedor gerenciado — não depende mais de um arquivo único local como no SQLite. O script `npm run backup` (pensado pra quando o banco ainda era `dev.db`) ficou sem uso; mantido no repositório só como referência histórica.
