@@ -1,6 +1,7 @@
 "use client"
 
 import { useState, useTransition } from "react"
+import { useRouter } from "next/navigation"
 import { Pencil, Ban } from "lucide-react"
 import { editarServico, desativarServico } from "@/actions/cadastros"
 import { formatBRL } from "@/lib/money"
@@ -18,7 +19,9 @@ interface Servico {
 }
 
 export function LinhaServico({ servico }: { servico: Servico }) {
+  const router = useRouter()
   const [open, setOpen] = useState(false)
+  const [erro, setErro] = useState<string | null>(null)
   const [pending, startTransition] = useTransition()
 
   return (
@@ -46,12 +49,23 @@ export function LinhaServico({ servico }: { servico: Servico }) {
         <form
           action={(fd) =>
             startTransition(async () => {
-              await editarServico(fd)
-              setOpen(false)
+              try {
+                await editarServico(fd)
+                setOpen(false)
+                setErro(null)
+                router.refresh()
+              } catch (e) {
+                setErro(e instanceof Error ? e.message : "Erro ao salvar")
+              }
             })
           }
           className="flex flex-col gap-3"
         >
+          {erro && (
+            <p className="rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-700">
+              {erro}
+            </p>
+          )}
           <input type="hidden" name="id" value={servico.id} />
           <input type="hidden" name="ativo" value="on" />
           <Campo label="Nome">

@@ -8,6 +8,13 @@ const run = Date.now()
 const CLINICA_A = { nome: "Clínica E2E A", email: `e2e-a-${run}@test.com`, senha: "senha123" }
 const CLINICA_B = { nome: "Clínica E2E B", email: `e2e-b-${run}@test.com`, senha: "senha123" }
 
+function daquiADias(dias: number): string {
+  const d = new Date()
+  d.setDate(d.getDate() + dias)
+  return d.toISOString().slice(0, 10)
+}
+const proximaDoseVacina = daquiADias(12) // dentro da janela de 14 dias do dashboard
+
 test.describe.configure({ mode: "serial" })
 
 let tutorAUrl = ""
@@ -109,6 +116,13 @@ test("agendar encaixe e atender com fiado gera prontuário, parcelas e comissão
   await page.getByLabel("Medicamento").fill("Omeprazol pet")
   await page.getByLabel("Dosagem").fill("1mg/kg")
 
+  // vacina aplicada nesta visita — registro estruturado (carteira de vacinação)
+  await page.getByRole("button", { name: "+ vacina" }).click()
+  await page.getByLabel("Vacina").fill("V10")
+  await page.getByLabel("Fabricante").fill("Zoetis")
+  await page.getByLabel("Lote").fill("L123")
+  await page.getByLabel("Próxima dose").fill(proximaDoseVacina)
+
   // fiado: entrada R$20, 3 parcelas
   await page.getByLabel("Forma de pagamento*").selectOption("fiado")
   await page.getByLabel("Entrada (R$)").fill("20")
@@ -195,6 +209,22 @@ test("histórico clínico do pet mostra o prontuário completo", async ({ page }
   await expect(page.getByText(/CRMV SP-11111/)).toBeVisible()
   // peso do pet atualizado pelo atendimento
   await expect(page.getByText(/12\.8 kg/)).toBeVisible()
+
+  // carteira de vacinação — registro estruturado da vacina aplicada
+  await expect(page.getByRole("cell", { name: "V10" })).toBeVisible()
+  await expect(page.getByRole("cell", { name: "Zoetis" })).toBeVisible()
+  await expect(page.getByRole("cell", { name: "L123" })).toBeVisible()
+})
+
+test("dashboard mostra lembrete de próxima dose de vacina", async ({ page }) => {
+  await page.goto("/login")
+  await page.getByLabel("Email").fill(CLINICA_A.email)
+  await page.getByLabel("Senha").fill(CLINICA_A.senha)
+  await page.getByRole("button", { name: "Entrar" }).click()
+  await page.waitForURL("**/dashboard")
+
+  await expect(page.getByRole("cell", { name: "Rex" }).first()).toBeVisible()
+  await expect(page.getByText("Vacina: V10")).toBeVisible()
 })
 
 test("editar tutor persiste a mudança", async ({ page }) => {

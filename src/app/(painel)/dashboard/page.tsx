@@ -16,6 +16,7 @@ import { requireClinicaId, auth } from "@/lib/auth"
 import { formatBRL } from "@/lib/money"
 import { hojeISO, formatBR, mesAtual, addDias, dataLocalISO } from "@/lib/dates"
 import { waLink } from "@/lib/whatsapp"
+import { mesclarLembretes } from "@/lib/lembretes"
 import { CardNum, Tabela, Vazio, BtnLink, PageHeader, Secao, OnboardingChecklist } from "@/components/ui"
 
 export default async function DashboardPage() {
@@ -30,6 +31,7 @@ export default async function DashboardPage() {
     comissoesPendentes,
     receitasMes,
     retornosProximos,
+    vacinasProximas,
     nServicos,
     nProfissionais,
     clinica,
@@ -63,10 +65,38 @@ export default async function DashboardPage() {
         include: { pet: { include: { tutor: true } } },
         orderBy: { retornoRecomendado: "asc" },
       }),
+      prisma.vacinacao.findMany({
+        where: {
+          clinicaId,
+          proximaDose: { gte: hoje, lte: limiteRetorno },
+        },
+        include: { pet: { include: { tutor: true } } },
+        orderBy: { proximaDose: "asc" },
+      }),
       prisma.servico.count({ where: { clinicaId, ativo: true } }),
       prisma.profissional.count({ where: { clinicaId, ativo: true } }),
       prisma.clinica.findUniqueOrThrow({ where: { id: clinicaId }, select: { pixChave: true } }),
     ])
+
+  const lembretes = mesclarLembretes([
+    ...retornosProximos.map((pr) => ({
+      tipo: "retorno" as const,
+      data: pr.retornoRecomendado!,
+      petId: pr.petId,
+      petNome: pr.pet.nome,
+      tutorNome: pr.pet.tutor.nome,
+      tutorTelefone: pr.pet.tutor.telefone,
+    })),
+    ...vacinasProximas.map((v) => ({
+      tipo: "vacina" as const,
+      data: v.proximaDose!,
+      petId: v.petId,
+      petNome: v.pet.nome,
+      tutorNome: v.pet.tutor.nome,
+      tutorTelefone: v.pet.tutor.telefone,
+      detalhe: v.nome,
+    })),
+  ])
 
   const fiadoAberto = parcelasPendentes.reduce((s, p) => s + p.valorCents, 0)
   const nAtrasadas = parcelasPendentes.filter((p) => p.vencimento < hoje).length
@@ -146,20 +176,23 @@ export default async function DashboardPage() {
       </Secao>
 
       <Secao titulo="Retornos/vacinas próximos (14 dias)" icon={BellRing}>
-        {retornosProximos.length === 0 ? (
-          <Vazio>Nenhum retorno recomendado nos próximos 14 dias.</Vazio>
+        {lembretes.length === 0 ? (
+          <Vazio>Nenhum retorno ou vacina prevista nos próximos 14 dias.</Vazio>
         ) : (
-          <Tabela cabecalho={["Data", "Pet", "Tutor", ""]}>
-            {retornosProximos.map((pr) => {
-              const lembrete = waLink(
-                pr.pet.tutor.telefone,
-                `Olá ${pr.pet.tutor.nome}! Passando pra lembrar do retorno de ${pr.pet.nome} recomendado pra ${formatBR(pr.retornoRecomendado)} — ${session?.clinica.nome ?? ""}.`
-              )
+          <Tabela cabecalho={["Data", "Pet", "Tutor", "Motivo", ""]}>
+            {lembretes.map((l) => {
+              const motivo = l.tipo === "vacina" ? `Vacina: ${l.detalhe}` : "Retorno"
+              const mensagem =
+                l.tipo === "vacina"
+                  ? `Olá ${l.tutorNome}! Passando pra lembrar da próxima dose (${l.detalhe}) de ${l.petNome} prevista pra ${formatBR(l.data)} — ${session?.clinica.nome ?? ""}.`
+                  : `Olá ${l.tutorNome}! Passando pra lembrar do retorno de ${l.petNome} recomendado pra ${formatBR(l.data)} — ${session?.clinica.nome ?? ""}.`
+              const lembrete = waLink(l.tutorTelefone, mensagem)
               return (
-                <tr key={pr.id}>
-                  <td className="px-3 py-2">{formatBR(pr.retornoRecomendado)}</td>
-                  <td className="px-3 py-2">{pr.pet.nome}</td>
-                  <td className="px-3 py-2">{pr.pet.tutor.nome}</td>
+                <tr key={`${l.tipo}-${l.petId}-${l.data}`}>
+                  <td className="px-3 py-2">{formatBR(l.data)}</td>
+                  <td className="px-3 py-2">{l.petNome}</td>
+                  <td className="px-3 py-2">{l.tutorNome}</td>
+                  <td className="px-3 py-2">{motivo}</td>
                   <td className="px-3 py-2">
                     {lembrete && (
                       <BtnLink href={lembrete} variante="wa" externo>

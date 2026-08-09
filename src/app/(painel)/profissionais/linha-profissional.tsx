@@ -1,6 +1,7 @@
 "use client"
 
 import { useState, useTransition } from "react"
+import { useRouter } from "next/navigation"
 import { Pencil, Copy, Check } from "lucide-react"
 import { editarProfissional } from "@/actions/cadastros"
 import { formatBRL } from "@/lib/money"
@@ -18,8 +19,10 @@ interface Profissional {
 }
 
 export function LinhaProfissional({ profissional: p }: { profissional: Profissional }) {
+  const router = useRouter()
   const [open, setOpen] = useState(false)
   const [copiado, setCopiado] = useState(false)
+  const [erro, setErro] = useState<string | null>(null)
   const [pending, startTransition] = useTransition()
 
   async function copiarLink() {
@@ -49,12 +52,23 @@ export function LinhaProfissional({ profissional: p }: { profissional: Profissio
         <form
           action={(fd) =>
             startTransition(async () => {
-              await editarProfissional(fd)
-              setOpen(false)
+              try {
+                await editarProfissional(fd)
+                setOpen(false)
+                setErro(null)
+                router.refresh()
+              } catch (e) {
+                setErro(e instanceof Error ? e.message : "Erro ao salvar")
+              }
             })
           }
           className="flex flex-col gap-3"
         >
+          {erro && (
+            <p className="rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-700">
+              {erro}
+            </p>
+          )}
           <input type="hidden" name="id" value={p.id} />
           <input type="hidden" name="ativo" value="on" />
           <Campo label="Nome">

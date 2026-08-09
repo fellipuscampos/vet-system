@@ -39,6 +39,7 @@ model Clinica {
   despesas      Despesa[]
   comissoes     Comissao[]
   fiados        Fiado[]
+  vacinacoes    Vacinacao[]
 
   @@map("clinicas")
 }
@@ -137,6 +138,7 @@ model Pet {
   tutor        Tutor         @relation(fields: [tutorId], references: [id], onDelete: Cascade)
   agendamentos Agendamento[]
   prontuarios  Prontuario[]
+  vacinacoes   Vacinacao[]
 
   @@index([tutorId])
   @@index([clinicaId])
@@ -204,6 +206,7 @@ model Prontuario {
   pet          Pet          @relation(fields: [petId], references: [id])
   profissional Profissional @relation(fields: [profissionalId], references: [id])
   prescricoes  Prescricao[]
+  vacinacoes   Vacinacao[]
 
   @@index([petId])
   @@map("prontuarios")
@@ -222,6 +225,31 @@ model Prescricao {
 
   @@index([prontuarioId])
   @@map("prescricoes")
+}
+
+// Carteira de vacinação estruturada do pet — fabricante e lote importam pra
+// rastreabilidade (antirrábica), e é o que alimenta o lembrete de próxima
+// dose no dashboard. prontuarioId é opcional pra não travar registro
+// retroativo (vacina aplicada antes deste sistema existir).
+model Vacinacao {
+  id            String   @id @default(cuid())
+  clinicaId     String
+  petId         String
+  prontuarioId  String?
+  nome          String // ex: V10, Antirrábica
+  fabricante    String?
+  lote          String?
+  dataAplicacao String // YYYY-MM-DD
+  proximaDose   String? // YYYY-MM-DD
+  criadoEm      DateTime @default(now())
+
+  clinica    Clinica     @relation(fields: [clinicaId], references: [id], onDelete: Cascade)
+  pet        Pet         @relation(fields: [petId], references: [id], onDelete: Cascade)
+  prontuario Prontuario? @relation(fields: [prontuarioId], references: [id])
+
+  @@index([petId])
+  @@index([clinicaId, proximaDose])
+  @@map("vacinacoes")
 }
 
 enum OrigemReceita {

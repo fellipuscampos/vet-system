@@ -1,5 +1,8 @@
 "use client"
 
+import { useTransition } from "react"
+import { useRouter } from "next/navigation"
+
 /** <form> que pede confirmação nativa antes de disparar a server action —
  * pra ações difíceis de desfazer ou que afetam vários registros de uma vez
  * (desativar, estornar, pagar em lote). Ações rotineiras de baixo risco
@@ -16,9 +19,18 @@ export function ConfirmForm({
   children: React.ReactNode
   className?: string
 }) {
+  const router = useRouter()
+  const [, startTransition] = useTransition()
+
   return (
     <form
-      action={action}
+      action={(fd) =>
+        startTransition(async () => {
+          await action(fd)
+          // ver comentário equivalente em auto-close-form.tsx
+          router.refresh()
+        })
+      }
       onSubmit={(e) => {
         if (!window.confirm(confirmMsg)) e.preventDefault()
       }}

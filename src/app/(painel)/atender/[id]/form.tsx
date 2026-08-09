@@ -29,6 +29,7 @@ export function FormAtendimento({
   const [forma, setForma] = useState("dinheiro")
   const [nLinhas, setNLinhas] = useState(1)
   const [nItens, setNItens] = useState(0)
+  const [nVacinas, setNVacinas] = useState(0)
   const [erro, setErro] = useState<string | null>(null)
   const [pending, startTransition] = useTransition()
 
@@ -143,6 +144,36 @@ export function FormAtendimento({
         className="mt-2 rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-700"
       >
         + medicamento
+      </button>
+
+      <h2 className="mb-2 mt-4 text-lg font-semibold">Vacina aplicada (opcional)</h2>
+      <p className="mb-2 text-xs text-ink-muted">
+        Registro clínico separado da cobrança — pra cobrar a vacina, adicione ela
+        também em &quot;Itens extras&quot; abaixo. Fabricante e lote ficam na carteira
+        de vacinação do pet, e a próxima dose alimenta o lembrete do dashboard.
+      </p>
+      {Array.from({ length: nVacinas }).map((_, i) => (
+        <FormGrid key={i}>
+          <Campo label="Vacina">
+            <input name="vacinaNome" placeholder="ex: V10, Antirrábica" className={inputCls} />
+          </Campo>
+          <Campo label="Fabricante">
+            <input name="vacinaFabricante" className={inputCls} />
+          </Campo>
+          <Campo label="Lote">
+            <input name="vacinaLote" className={inputCls} />
+          </Campo>
+          <Campo label="Próxima dose">
+            <input type="date" name="vacinaProximaDose" className={inputCls} />
+          </Campo>
+        </FormGrid>
+      ))}
+      <button
+        type="button"
+        onClick={() => setNVacinas((n) => n + 1)}
+        className="mt-2 rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-700"
+      >
+        + vacina
       </button>
 
       <h2 className="mb-2 mt-4 text-lg font-semibold">

@@ -1,6 +1,7 @@
 "use client"
 
 import { useState, useTransition } from "react"
+import { useRouter } from "next/navigation"
 import { CalendarClock, MessageCircle, XCircle, UserX } from "lucide-react"
 import { cancelarAgendamento, remarcarAgendamento } from "@/actions/agenda"
 import { formatBRL } from "@/lib/money"
@@ -41,7 +42,9 @@ export function LinhaAgendamento({
   profs: Prof[]
   lembreteHref: string | null
 }) {
+  const router = useRouter()
   const [open, setOpen] = useState(false)
+  const [erro, setErro] = useState<string | null>(null)
   const [pending, startTransition] = useTransition()
 
   return (
@@ -69,7 +72,12 @@ export function LinhaAgendamento({
                 </BtnLink>
               )}
               <form
-                action={cancelarAgendamento}
+                action={(fd) =>
+                  startTransition(async () => {
+                    await cancelarAgendamento(fd)
+                    router.refresh()
+                  })
+                }
                 className="inline-flex gap-1"
                 onSubmit={(e) => {
                   const submitter = (e.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null
@@ -96,12 +104,23 @@ export function LinhaAgendamento({
         <form
           action={(fd) =>
             startTransition(async () => {
-              await remarcarAgendamento(fd)
-              setOpen(false)
+              try {
+                await remarcarAgendamento(fd)
+                setOpen(false)
+                setErro(null)
+                router.refresh()
+              } catch (e) {
+                setErro(e instanceof Error ? e.message : "Erro ao salvar")
+              }
             })
           }
           className="flex flex-col gap-3"
         >
+          {erro && (
+            <p className="rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-700">
+              {erro}
+            </p>
+          )}
           <input type="hidden" name="id" value={ag.id} />
           <Campo label="Serviço">
             <select name="servicoId" defaultValue={ag.servicoId} className={inputCls}>

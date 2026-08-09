@@ -7,6 +7,7 @@ import { waLink } from "@/lib/whatsapp"
 import { baixarParcela, estornarParcela, marcarContato } from "@/actions/financeiro"
 import { CardNum, Tabela, Vazio, BtnLink, AcaoBtn, Badge, inputCls, PageHeader, Secao } from "@/components/ui"
 import { ConfirmForm } from "@/components/confirm-form"
+import { RefreshForm } from "@/components/refresh-form"
 
 export default async function FiadoPage() {
   const clinicaId = await requireClinicaId()
@@ -94,12 +95,12 @@ export default async function FiadoPage() {
                       </span>
                     </Badge>
                   ) : (
-                    <form action={marcarContato}>
+                    <RefreshForm action={marcarContato}>
                       <input type="hidden" name="parcelaId" value={pa.id} />
                       <AcaoBtn tone="neutro" icon={CheckCircle2} type="submit">
                         Marcar contato
                       </AcaoBtn>
-                    </form>
+                    </RefreshForm>
                   )}
                   {cobranca && (
                     <BtnLink href={cobranca} variante="wa" externo>
@@ -107,7 +108,7 @@ export default async function FiadoPage() {
                       Cobrar
                     </BtnLink>
                   )}
-                  <form action={baixarParcela} className="inline-flex items-center gap-2">
+                  <RefreshForm action={baixarParcela} className="inline-flex items-center gap-2">
                     <input type="hidden" name="parcelaId" value={pa.id} />
                     <select name="formaPagamento" className={inputCls}>
                       <option value="dinheiro">dinheiro</option>
@@ -120,7 +121,7 @@ export default async function FiadoPage() {
                     >
                       Baixar
                     </button>
-                  </form>
+                  </RefreshForm>
                 </td>
               </tr>
             )

@@ -1,6 +1,7 @@
 "use client"
 
 import { useState, useTransition } from "react"
+import { useRouter } from "next/navigation"
 import { salvarConfig } from "@/actions/cadastros"
 import { Btn, Campo, FormGrid, inputCls } from "@/components/ui"
 
@@ -17,6 +18,7 @@ export function ConfigForm({
   pixChave: string
   limiteFiado: string
 }) {
+  const router = useRouter()
   const [erro, setErro] = useState<string | null>(null)
   const [pending, startTransition] = useTransition()
 
@@ -25,6 +27,7 @@ export function ConfigForm({
     startTransition(async () => {
       try {
         await salvarConfig(formData)
+        router.refresh()
       } catch (e) {
         setErro(e instanceof Error ? e.message : "Erro ao salvar")
       }

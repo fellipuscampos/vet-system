@@ -96,6 +96,17 @@ export async function concluirAtendimento(formData: FormData) {
     }))
     .filter((item) => item.descricao && item.valorCents > 0)
 
+  // vacinas aplicadas (linhas dinâmicas, registro clínico separado da cobrança)
+  const vacinaNomes = formData.getAll("vacinaNome").map(String)
+  const vacinaFabricantes = formData.getAll("vacinaFabricante").map(String)
+  const vacinaLotes = formData.getAll("vacinaLote").map(String)
+  const vacinaProximasDoses = formData.getAll("vacinaProximaDose").map(String)
+  for (const data of vacinaProximasDoses) {
+    if (data && !/^\d{4}-\d{2}-\d{2}$/.test(data)) {
+      throw new Error("Data de próxima dose inválida")
+    }
+  }
+
   const totalCents = valorCents + itensExtras.reduce((s, i) => s + i.valorCents, 0)
   const comissionavelCents =
     valorCents + itensExtras.filter((i) => i.comissionavel).reduce((s, i) => s + i.valorCents, 0)
@@ -142,6 +153,26 @@ export async function concluirAtendimento(formData: FormData) {
         observacoes: d.observacoes,
       },
     })
+
+    // vacinas aplicadas nesta visita (linhas dinâmicas) — registro estruturado
+    // separado do "item extra" de cobrança: uma vacina pode ser cobrada como
+    // item extra (valor na venda) E registrada aqui (carteira de vacinação),
+    // ligadas pelo mesmo atendimento mas com propósitos diferentes.
+    for (let i = 0; i < vacinaNomes.length; i++) {
+      if (!vacinaNomes[i].trim()) continue
+      await tx.vacinacao.create({
+        data: {
+          clinicaId,
+          petId: ag.petId,
+          prontuarioId: prontuario.id,
+          nome: vacinaNomes[i].trim(),
+          fabricante: vacinaFabricantes[i]?.trim() || null,
+          lote: vacinaLotes[i]?.trim() || null,
+          dataAplicacao: ag.data,
+          proximaDose: vacinaProximasDoses[i]?.trim() || null,
+        },
+      })
+    }
 
     for (let i = 0; i < meds.length; i++) {
       if (!meds[i].trim()) continue
@@ -231,5 +262,6 @@ export async function concluirAtendimento(formData: FormData) {
   revalidatePath("/dashboard")
   revalidatePath("/fiado")
   revalidatePath("/comissoes")
+  revalidatePath(`/pets/${ag.petId}`)
   redirect(`/agenda?dia=${ag.data}`)
 }

@@ -1,6 +1,7 @@
 "use client"
 
 import { useState, useTransition } from "react"
+import { useRouter } from "next/navigation"
 import { Pencil } from "lucide-react"
 import { AcaoBtn, Btn } from "@/components/ui"
 import { Modal } from "@/components/modal"
@@ -18,6 +19,7 @@ export function ToggleEditar({
   editarCampos: React.ReactNode
   action: (formData: FormData) => Promise<void>
 }) {
+  const router = useRouter()
   const [open, setOpen] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
   const [pending, startTransition] = useTransition()
@@ -41,6 +43,7 @@ export function ToggleEditar({
                 await action(fd)
                 setOpen(false)
                 setErro(null)
+                router.refresh()
               } catch (e) {
                 setErro(e instanceof Error ? e.message : "Erro ao salvar")
               }

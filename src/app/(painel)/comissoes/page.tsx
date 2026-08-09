@@ -6,6 +6,7 @@ import { formatBR, mesAtual, dataLocalISO } from "@/lib/dates"
 import { pagarComissao, pagarComissoesProfissional } from "@/actions/financeiro"
 import { Tabela, Vazio, Btn, inputCls, PageHeader, Secao } from "@/components/ui"
 import { ConfirmForm } from "@/components/confirm-form"
+import { RefreshForm } from "@/components/refresh-form"
 
 export default async function ComissoesPage({
   searchParams,
@@ -127,10 +128,10 @@ export default async function ComissoesPage({
               </td>
               <td className="px-3 py-2">
                 {c.statusPagamento === "PENDENTE" && (
-                  <form action={pagarComissao}>
+                  <RefreshForm action={pagarComissao}>
                     <input type="hidden" name="comissaoId" value={c.id} />
                     <Btn>Pagar</Btn>
-                  </form>
+                  </RefreshForm>
                 )}
               </td>
             </tr>

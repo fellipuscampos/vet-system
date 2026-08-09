@@ -1,6 +1,7 @@
 "use client"
 
 import { useState, useTransition } from "react"
+import { useRouter } from "next/navigation"
 import { useModalClose } from "./modal"
 
 /** <form> que fecha o modal automaticamente quando a server action resolve
@@ -21,6 +22,7 @@ export function AutoCloseForm({
   className?: string
 }) {
   const close = useModalClose()
+  const router = useRouter()
   const [erro, setErro] = useState<string | null>(null)
   const [pending, startTransition] = useTransition()
 
@@ -32,6 +34,12 @@ export function AutoCloseForm({
           try {
             await action(fd)
             close()
+            // revalidatePath no server invalida o cache do servidor, mas não
+            // necessariamente o Router Cache do cliente a tempo — refresh()
+            // explícito garante que a lista mostra o registro recém-criado
+            // (achado real: sem isso, a UI intermitentemente mostrava o
+            // estado anterior à escrita logo após o submit)
+            router.refresh()
           } catch (e) {
             setErro(e instanceof Error ? e.message : "Erro ao salvar")
           }

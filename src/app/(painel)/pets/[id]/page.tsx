@@ -28,6 +28,9 @@ export default async function PetDetalhePage({
         },
         orderBy: { data: "desc" },
       },
+      vacinacoes: {
+        orderBy: { dataAplicacao: "desc" },
+      },
     },
   })
   if (!pet) notFound()
@@ -141,6 +144,36 @@ export default async function PetDetalhePage({
           </FormGrid>
         }
       />
+
+      <h2 className="mb-2 mt-4 text-lg font-semibold">Carteira de vacinação</h2>
+      {pet.vacinacoes.length === 0 ? (
+        <Vazio>Nenhuma vacina registrada ainda.</Vazio>
+      ) : (
+        <div className="mb-4 overflow-x-auto rounded-xl border border-slate-200 bg-white">
+          <table className="w-full text-left text-sm">
+            <thead className="border-b border-slate-100 text-xs text-ink-muted">
+              <tr>
+                <th className="px-3 py-2 font-medium">Data</th>
+                <th className="px-3 py-2 font-medium">Vacina</th>
+                <th className="px-3 py-2 font-medium">Fabricante</th>
+                <th className="px-3 py-2 font-medium">Lote</th>
+                <th className="px-3 py-2 font-medium">Próxima dose</th>
+              </tr>
+            </thead>
+            <tbody>
+              {pet.vacinacoes.map((v) => (
+                <tr key={v.id} className="border-b border-slate-50 last:border-0">
+                  <td className="px-3 py-2">{formatBR(v.dataAplicacao)}</td>
+                  <td className="px-3 py-2">{v.nome}</td>
+                  <td className="px-3 py-2">{v.fabricante ?? "—"}</td>
+                  <td className="px-3 py-2">{v.lote ?? "—"}</td>
+                  <td className="px-3 py-2">{v.proximaDose ? formatBR(v.proximaDose) : "—"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
 
       <h2 className="mb-2 mt-4 text-lg font-semibold">Histórico clínico</h2>
       {pet.prontuarios.length === 0 ? (
