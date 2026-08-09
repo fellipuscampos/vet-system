@@ -1,5 +1,7 @@
 # Vet System
 
+[![CI](https://github.com/fellipuscampos/vet-system/actions/workflows/ci.yml/badge.svg)](https://github.com/fellipuscampos/vet-system/actions/workflows/ci.yml)
+
 Gestão pra clínica veterinária popular de bairro.
 
 Sistema construído a partir de uma especificação de produto (PRD) validada com pesquisa de mercado sobre as duas dores de clínica popular de bairro: fiado e comissão de vet rotativo.
